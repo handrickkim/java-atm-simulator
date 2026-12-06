@@ -278,20 +278,26 @@ public class ShinhanAtmApp extends JFrame {
         notes.put(5000, parseNumber(fiveThousandField.getText()));
         notes.put(1000, parseNumber(oneThousandField.getText()));
 
-        int total = 0;
+        long depositTotal = 0;
         for (Map.Entry<Integer, Integer> entry : notes.entrySet()) {
             if (entry.getValue() < 0) {
-                showError(txt("지폐 개수는 음수가 될 수 없습니다.", "Bill counts cannot be negative."));
+                showError(txt("지폐 개수는 0 이상의 정수여야 합니다.", "Bill counts must be non-negative integers."));
                 return;
             }
-            total += entry.getKey() * entry.getValue();
+            depositTotal += (long) entry.getKey() * entry.getValue();
         }
 
-        if (total <= 0) {
+        if (depositTotal <= 0) {
             showError(txt("입금액이 0원입니다. 지폐 수량을 입력하세요.", "The deposit amount is 0. Enter bill counts."));
             return;
         }
 
+        if (depositTotal > Integer.MAX_VALUE - account.getBalance()
+                || depositTotal > Integer.MAX_VALUE - cashInventory.getTotalCash()) {
+            showError(txt("입금 한도를 초과했습니다.", "Deposit exceeds the simulator's numeric limit."));
+            return;
+        }
+        int total = (int) depositTotal;
         cashInventory.deposit(notes);
         account.deposit(total);
         homePanel.refreshTexts();
@@ -324,12 +330,12 @@ public class ShinhanAtmApp extends JFrame {
         String targetAccount = targetField.getText().trim();
         int amount = parseNumber(amountField.getText());
 
-        if (targetAccount.isEmpty()) {
-            showError(txt("받는 계좌번호를 입력하세요.", "Enter a destination account number."));
+        if (!targetAccount.matches("[0-9]+(-[0-9]+)*")) {
+            showError(txt("받는 계좌번호는 숫자와 하이픈으로 입력하세요.", "Enter a destination account number using digits and hyphens."));
             return;
         }
 
-        if (account.getAccountNumber().equals(targetAccount)) {
+        if (account.isOwnAccount(targetAccount)) {
             showError(txt("자기 계좌로는 이체할 수 없습니다.", "You cannot transfer to the same account."));
             return;
         }
@@ -442,18 +448,12 @@ public class ShinhanAtmApp extends JFrame {
         JOptionPane.showMessageDialog(this, message, txt("오류", "Error"), JOptionPane.ERROR_MESSAGE);
     }
 
-    private int parseNumber(String input) {
-        if (input == null) {
-            return 0;
-        }
-
-        String numbersOnly = input.replaceAll("[^0-9-]", "");
-        if (numbersOnly.isEmpty() || "-".equals(numbersOnly)) {
-            return 0;
-        }
-
+    static int parseNumber(String input) {
+        if (input == null || input.isBlank()) return 0;
+        String value = input.trim();
+        if (!value.matches("[0-9]+|[0-9]{1,3}(,[0-9]{3})+")) return -1;
         try {
-            return Integer.parseInt(numbersOnly);
+            return Integer.parseInt(value.replace(",", ""));
         } catch (NumberFormatException exception) {
             return -1;
         }

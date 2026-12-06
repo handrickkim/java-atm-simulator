@@ -13,6 +13,7 @@ public class AtmCashInventory {
     }
 
     public Map<Integer, Integer> calculateDispensePlan(int amount) {
+        if (amount <= 0 || amount % 1000 != 0) return Collections.emptyMap();
         int remaining = amount;
         LinkedHashMap<Integer, Integer> plan = new LinkedHashMap<Integer, Integer>();
 
@@ -48,12 +49,19 @@ public class AtmCashInventory {
     }
 
     public void deposit(Map<Integer, Integer> notes) {
+        if (notes == null) throw new IllegalArgumentException("Missing banknotes.");
+        long total = 0;
         for (Map.Entry<Integer, Integer> entry : notes.entrySet()) {
-            int denomination = entry.getKey();
-            int count = entry.getValue();
-            if (count > 0 && bills.containsKey(denomination)) {
-                bills.put(denomination, bills.get(denomination) + count);
+            if (!bills.containsKey(entry.getKey()) || entry.getValue() == null || entry.getValue() < 0) {
+                throw new IllegalArgumentException("Invalid banknote denomination or count.");
             }
+            total += (long) entry.getKey() * entry.getValue();
+        }
+        if (total <= 0 || total > Integer.MAX_VALUE - getTotalCash()) {
+            throw new IllegalArgumentException("Invalid ATM deposit total.");
+        }
+        for (Map.Entry<Integer, Integer> entry : notes.entrySet()) {
+            bills.put(entry.getKey(), bills.get(entry.getKey()) + entry.getValue());
         }
     }
 

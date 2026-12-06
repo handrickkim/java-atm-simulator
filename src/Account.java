@@ -11,6 +11,7 @@ public class Account {
     private final List<TransactionRecord> transactionRecords = new ArrayList<TransactionRecord>();
 
     public Account(String bankName, String ownerName, String accountNumber, String pin, int balance) {
+        if (balance < 0) throw new IllegalArgumentException("Negative opening balance.");
         this.bankName = bankName;
         this.ownerName = ownerName;
         this.accountNumber = accountNumber;
@@ -43,16 +44,25 @@ public class Account {
     }
 
     public void withdraw(int amount) {
+        if (!canWithdraw(amount)) throw new IllegalArgumentException("Invalid withdrawal amount or insufficient balance.");
         balance -= amount;
         transactionRecords.add(new TransactionRecord(TransactionType.WITHDRAWAL, amount, balance, null));
     }
 
     public void deposit(int amount) {
+        if (amount <= 0 || amount > Integer.MAX_VALUE - balance) throw new IllegalArgumentException("Invalid deposit amount.");
         balance += amount;
         transactionRecords.add(new TransactionRecord(TransactionType.DEPOSIT, amount, balance, null));
     }
 
+    public boolean isOwnAccount(String targetAccount) {
+        return targetAccount != null && accountNumber.replace("-", "").equals(targetAccount.replace("-", ""));
+    }
+
     public void transfer(int amount, String targetAccount) {
+        if (!canWithdraw(amount) || targetAccount == null || !targetAccount.matches("[0-9]+(-[0-9]+)*") || isOwnAccount(targetAccount)) {
+            throw new IllegalArgumentException("Invalid transfer amount or destination.");
+        }
         balance -= amount;
         transactionRecords.add(new TransactionRecord(TransactionType.TRANSFER, amount, balance, targetAccount));
     }
